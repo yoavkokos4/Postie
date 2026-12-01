@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Postie</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 3h17l7 7v17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z' fill='%23f8d25a' stroke='%23221e1a' stroke-width='2'/%3E%3Ccircle cx='12' cy='15' r='1.8' fill='%23221e1a'/%3E%3Ccircle cx='20' cy='15' r='1.8' fill='%23221e1a'/%3E%3Cpath d='M12 20q4 3 8 0' stroke='%23221e1a' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4efe6;--card:#fffdf9;--tile:#efe5d3;--ink:#1f1c19;--muted:#7a7268;--line:#e6dccb;
+  --accent:#c4552c;--dark:#1f1c19;--darkInk:#fff;--soft:#ebe3d6;--good:#4f9a74;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#181613;--card:#24211d;--tile:#312b24;--ink:#f3ede4;--muted:#a39a8e;--line:#39332c;
+  --accent:#ec7d50;--dark:#f3ede4;--darkInk:#1f1c19;--soft:#37312a;--good:#6cc195;
+}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.02em}
+.logo span{color:var(--accent)}
+.card{background:var(--card);border-radius:24px;box-shadow:0 1px 0 var(--line),0 10px 30px rgba(60,40,20,.07)}
+.tile{background:var(--tile);border-radius:18px;display:grid;place-items:center;overflow:hidden}
+.tile svg{width:100%;height:100%;display:block}
+.tile.mirror svg{transform:scaleX(-1)}
+.hero{padding:22px;text-align:center}
+.hero .tile{width:180px;height:180px;margin:0 auto 14px}
+.label{color:var(--muted);font-size:14px}
+.timer{font-size:56px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.05;margin:2px 0 16px}
+.timer.paused{color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.center{justify-content:center}
+.pill{padding:11px 22px;border-radius:999px;background:var(--soft);font-weight:600}
+.pill.dark{background:var(--dark);color:var(--darkInk)}
+.pill:active{transform:scale(.97)}
+.link{color:var(--muted);font-weight:600;padding:6px 4px}
+.today{margin-top:14px;padding:16px 20px;display:flex;align-items:center;justify-content:space-between}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots i{width:14px;height:14px;border-radius:50%;background:var(--soft);display:block}
+.dots i.on{background:var(--accent)}
+details.settings{margin-top:14px;padding:4px 20px}
+details.settings summary{cursor:pointer;padding:14px 0;font-weight:600;list-style:none}
+details.settings summary::-webkit-details-marker{display:none}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{padding:6px 12px;border-radius:999px;background:var(--soft);font-size:14px;font-weight:600}
+.chip.on{background:var(--dark);color:var(--darkInk)}
+.set.stack{flex-direction:column;align-items:stretch}
+.cast{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.cast button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
+.cast .tile{width:100%;aspect-ratio:1;border:2px solid transparent;transition:border-color .15s,transform .15s}
+.cast button:hover .tile{transform:translateY(-2px)}
+.cast button.on{color:var(--ink)}
+.cast button.on .tile{border-color:var(--accent)}
+#nameIn{font:inherit;font-weight:600;color:var(--ink);background:var(--soft);border:0;border-radius:999px;padding:7px 14px;width:150px;text-align:right;outline:none}
+#nameIn:focus{box-shadow:0 0 0 2px var(--accent)}
+.who{font-weight:800;font-size:15px;margin:-4px 0 2px}
+.hint{color:var(--muted);font-size:13px;text-align:center;margin-top:18px}
+
+/* overlay */
+.ov{position:fixed;inset:0;background:rgba(24,18,12,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;justify-content:center;align-items:flex-start;padding:7vh 16px 16px;overflow:auto;z-index:10}
+.ov[hidden]{display:none}
+.sheet{width:100%;max-width:520px;display:flex;flex-direction:column;gap:14px}
+.pop{animation:pop .45s cubic-bezier(.2,1.4,.4,1) both}
+.pop2{animation:pop .45s .12s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{from{opacity:0;transform:translateY(-18px) scale(.96)}to{opacity:1;transform:none}}
+.banner{display:flex;gap:16px;align-items:center;padding:14px 20px 14px 14px}
+.banner .tile{width:96px;height:96px;flex:none}
+.t1{font-weight:700;font-size:17px}
+.big{font-weight:800;font-size:40px;line-height:1;color:var(--accent);letter-spacing:-.02em;position:relative;display:inline-block;padding-bottom:10px}
+.big svg{position:absolute;left:0;bottom:0;width:100%;height:10px}
+.sub{color:var(--muted);font-size:14px;margin-top:4px}
+.ex{display:flex;gap:16px;padding:14px;align-items:flex-start}
+.ex .tile{width:130px;height:150px;flex:none}
+.exb{flex:1;min-width:0;padding:4px 4px 0 0}
+.exb h3{margin:0;font-size:20px;letter-spacing:-.01em}
+.exb p{margin:4px 0 10px;color:var(--muted)}
+.dose{font-weight:700;color:var(--accent)}
+.exb ol{margin:0 0 10px;padding-left:20px;color:var(--ink);font-size:15px}
+.exb ol li{margin:3px 0}
+.btns{margin-top:6px}
+@media (max-width:440px){.ex{flex-direction:column;align-items:stretch}.ex .tile{width:100%;height:170px}}
+
+.runc{padding:20px;text-align:center}
+.runc .tile{width:100%;max-width:300px;height:280px;margin:0 auto 12px}
+.runc h3{margin:0;font-size:20px}
+.count{font-size:72px;font-weight:800;line-height:1;margin:10px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.count.bump{animation:bump .25s ease}
+@keyframes bump{50%{transform:scale(1.12)}}
+.runsub{color:var(--muted);font-weight:600;min-height:22px}
+.bar{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;margin:16px 0 14px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
+.donec{padding:24px;text-align:center}
+.donec .tile{width:170px;height:170px;margin:0 auto 10px}
+.donec h2{margin:4px 0;font-size:32px;color:var(--accent);letter-spacing:-.02em}
+.donec .dots{justify-content:center;margin:12px 0 18px}
+.cf{position:fixed;width:9px;height:14px;border-radius:2px;z-index:20;pointer-events:none}
+</style>
+</head>
+<body>
+<!-- shared SVG defs: sticker outline + arrowhead -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="stk" x="-20%" y="-20%" width="140%" height="140%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="2.6" result="d"/>
+      <feFlood flood-color="#fff"/>
+      <feComposite in2="d" operator="in" result="o"/>
+      <feDropShadow in="o" dx="0" dy="1.5" stdDeviation="1.2" flood-color="#000" flood-opacity=".18" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#c4552c"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header>
+    <div class="logo">Postie<span>.</span></div>
+  </header>
+
+  <section class="card hero">
+    <div class="tile" id="stIdle"></div>
+    <div class="who" id="who"></div>
+    <div class="label" id="nextLabel">Next stretch in</div>
+    <div class="timer" id="timer">20:00</div>
+    <div class="row center">
+      <button class="pill dark" id="nowBtn">Stretch now</button>
+      <button class="pill" id="pauseBtn">Pause</button>
+    </div>
+  </section>
+
+  <section class="card today">
+    <div><b>Today</b> <span class="label" id="todayTxt"></span></div>
+    <div class="dots" id="dots"></div>
+  </section>
+
+  <details class="card settings">
+    <summary>Settings</summary>
+    <div class="set stack"><span>Character</span><div class="cast" id="cast"></div></div>
+    <div class="set"><span>Name</span><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"></div>
+    <div class="set"><span>Remind me every</span><div class="chips" id="intChips"></div></div>
+    <div class="set"><span>Daily goal</span><div class="chips" id="goalChips"></div></div>
+    <div class="set"><span>Sound</span><div class="chips"><button class="chip" id="soundBtn"></button></div></div>
+    <div class="set" id="notifRow"><span>Desktop alerts</span><div class="chips"><button class="chip" id="notifBtn"></button></div></div>
+  </details>
+
+  <p class="hint">Keep this tab open in the background — Postie will ping you.</p>
+</div>
+
+<div class="ov" id="ov" hidden>
+  <div class="sheet">
+    <div id="vNudge">
+      <div class="card banner pop">
+        <div class="tile" id="stWave"></div>
+        <div>
+          <div class="t1" id="saysTxt">It's time to</div>
+          <div class="big">stretch!<svg viewBox="0 0 160 10" preserveAspectRatio="none"><path d="M2 5q6-5 12 0t12 0 12 0 12 0 12 0 12 0 12 0 12 0 12 0 12 0 12 0 12 0 12 0 12 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div>
+          <div class="sub">Quick one while you're here.</div>
+        </div>
+      </div>
+      <div class="card ex pop2" style="margin-top:14px">
+        <div class="tile" id="stPrev"></div>
+        <div class="exb">
+          <h3 id="exName"></h3>
+          <p id="exShort"></p>
+          <div class="row" style="justify-content:space-between">
+            <span class="dose" id="exDose"></span>
+            <button class="link" id="howBtn">How to ⌄</button>
+          </div>
+          <ol id="exSteps" hidden></ol>
+          <div class="row btns">
+            <button class="pill dark" id="startBtn">Start</button>
+            <button class="pill" id="snoozeBtn">Snooze</button>
+            <button class="link" id="swapBtn">Another one</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="vRun" hidden>
+      <div class="card runc pop">
+        <div class="tile" id="stRun"></div>
+        <h3 id="runName"></h3>
+        <div class="count" id="runCount"></div>
+        <div class="runsub" id="runSub"></div>
+        <div class="bar"><i id="runBar"></i></div>
+        <div class="row center">
+          <button class="pill" id="stopBtn">Stop</button>
+          <button class="pill dark" id="doneBtn">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="vDone" hidden>
+      <div class="card donec pop">
+        <div class="tile" id="stDone"></div>
+        <h2>Nice one!</h2>
+        <div class="label" id="doneTxt"></div>
+        <div class="dots" id="doneDots"></div>
+        <button class="pill dark" id="backBtn">Back to work</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- mascot ---------- */
+const INK = '#221e1a';
+const STAND = {tx:0,ty:0,rot:0,sx:1,
+  aL:[-31,-16,-33,-2], aR:[31,-16,33,-2],
+  lL:[-11,16,-12,32],  lR:[11,16,12,32]};
+const SEAT_LEGS = {lL:[-13,14,-15,32], lR:[13,14,15,32]};
+const P = o => Object.assign(JSON.parse(JSON.stringify(STAND)), o);
+
+const r1 = n => Math.round(n*10)/10;
+function lerp(a,b,t){
+  const o = {};
+  for (const k in a){
+    if (Array.isArray(a[k])) o[k] = a[k].map((v,i)=>v+(b[k][i]-v)*t);
+    else if (typeof a[k]==='number') o[k] = a[k]+(b[k]-a[k])*t;
+    else o[k] = t<.5 ? a[k] : b[k];
+  }
+  return o;
+}
+const osc = (ms, period) => (1-Math.cos(2*Math.PI*ms/period))/2;
+
+function face(f, blink){
+  const sw = 'stroke-width="2.6"';
+  let eyes, mouth;
+  if (f==='happy') eyes = `<path d="M-12 -32q3.5-4.5 7 0M5 -32q3.5-4.5 7 0" ${sw}/>`;
+  else if (f==='effort') eyes = `<path d="M-12 -37l6 3.5l-6 3.5M12 -37l-6 3.5l6 3.5" ${sw}/>`;
+  else {
+    const dx = f==='look' ? 2 : 0, ry = blink ? .5 : 3.4;
+    eyes = `<ellipse cx="${-8+dx}" cy="-33" rx="2.6" ry="${ry}" fill="${INK}" stroke="none"/><ellipse cx="${8+dx}" cy="-33" rx="2.6" ry="${ry}" fill="${INK}" stroke="none"/>`;
+  }
+  if (f==='happy') mouth = `<path d="M-7 -26q7 9 14 0z" fill="${INK}" stroke-width="2"/>`;
+  else if (f==='effort') mouth = `<path d="M-5 -24h10" ${sw}/>`;
+  else if (f==='tuck') mouth = `<path d="M-3 -25h6" ${sw}/><path d="M-9 -19q9 5 18 0" stroke-width="1.6" opacity=".45"/>`;
+  else if (f==='look') mouth = `<circle cx="2" cy="-24" r="2.3" fill="${INK}" stroke="none"/>`;
+  else mouth = `<path d="M-6 -25q6 5 12 0" ${sw}/>`;
+  const cheeks = `<circle cx="-15" cy="-26" r="3.2" fill="#f29a86" stroke="none" opacity=".75"/><circle cx="15" cy="-26" r="3.2" fill="#f29a86" stroke="none" opacity=".75"/>`;
+  return cheeks + eyes + mouth;
+}
+
+/* the cast: each body is drawn with its bottom-centre at (0,0), ~48 wide, ~55 tall */
+const CHARS = [
+ {id:'postie', name:'Postie', sh:[22,-30], fy:0, body:
+  `<path d="M-19 -52H13L24 -41V-5Q24 0 19 0H-19Q-24 0-24-5V-47Q-24-52-19-52Z" fill="#f8d25a" stroke-width="3"/>`+
+  `<path d="M-16 -11H16M-16 -5H8" stroke="#e2b434" stroke-width="1.8"/>`+
+  `<path d="M13 -52V-44Q13 -41 16 -41H24Z" fill="#e2b434" stroke-width="2.4"/>`},
+ {id:'moka', name:'Moka', sh:[22,-30], fy:2, body:
+  `<path d="M-4 -58q-4-5 0-10M6 -58q-4-5 0-10" stroke="#b9ada0" stroke-width="2.2"/>`+
+  `<path d="M-22 -50H22V-6Q22 0 16 0H-16Q-22 0-22-6Z" fill="#f6f1e8" stroke-width="3"/>`+
+  `<path d="M-22 -14H22V-9H-22Z" fill="#e7836b" stroke="none"/>`+
+  `<ellipse cx="0" cy="-50" rx="22" ry="5" fill="#7a4a2b" stroke-width="3"/>`},
+ {id:'toasty', name:'Toasty', sh:[22,-30], fy:2, body:
+  `<path d="M-22 -4V-37Q-30 -41-28 -51Q-24 -62 0 -61Q24 -62 28 -51Q30 -41 22 -37V-4Q22 0 18 0H-18Q-22 0-22 -4Z" fill="#d99a4e" stroke-width="3"/>`+
+  `<path d="M-17 -5V-39Q-24 -42-22 -50Q-19 -57 0 -56Q19 -57 22 -50Q24 -42 17 -39V-5Z" fill="#f8dfa4" stroke="none"/>`},
+ {id:'spike', name:'Spike', sh:[20,-30], fy:0, body:
+  `<path d="M-20 -3V-40A20 20 0 0 1 20 -40V-3Q20 0 17 0H-17Q-20 0-20 -3Z" fill="#7cc08b" stroke-width="3"/>`+
+  `<path d="M-9 -54V-44M9 -54V-44M-9 -14V-4M9 -14V-4" stroke="#4f9a63" stroke-width="1.8"/>`+
+  `<circle cx="7" cy="-60" r="5.5" fill="#f29a86" stroke-width="2.4"/><circle cx="7" cy="-60" r="1.8" fill="#f8d25a" stroke="none"/>`},
+ {id:'nori', name:'Nori', sh:[21,-24], fy:6, body:
+  `<path d="M0 -60Q6 -60 10 -53L29 -12Q32 -4 28 -1Q26 0 22 0H-22Q-26 0-28 -1Q-32 -4-29 -12L-10 -53Q-6 -60 0 -60Z" fill="#fbfaf6" stroke-width="3"/>`+
+  `<path d="M-11 -13H11V-1.5H-11Z" fill="#2d3b33" stroke="none"/>`},
+];
+
+function mascot(p, f='neutral', o={}, blink=false, ch=CH()){
+  const hx = 60+p.tx, hy = 84+p.ty;
+  const leg = (x0,l,dir) => `<polyline points="${r1(x0)},${r1(hy)} ${r1(60+l[0])},${r1(84+l[1])} ${r1(60+l[2])},${r1(84+l[3])}"/>`+
+    `<ellipse cx="${r1(60+l[2]+dir*3)}" cy="${r1(85+l[3])}" rx="5.5" ry="3.2" fill="${INK}" stroke="none"/>`;
+  const arm = (sx,a) => `<polyline points="${sx},${ch.sh[1]} ${r1(a[0])},${r1(a[1])} ${r1(a[2])},${r1(a[3])}"/><circle cx="${r1(a[2])}" cy="${r1(a[3])}" r="4" fill="${INK}" stroke="none"/>`;
+  const arms = arm(-ch.sh[0],p.aL)+arm(ch.sh[0],p.aR);
+  const body = ch.body;
+  const chair = o.seated ? `<g stroke-width="3" fill="#d8c6a8"><rect x="37" y="44" width="46" height="44" rx="5"/><path d="M40 90V117M80 90V117" fill="none"/><rect x="31" y="83" width="58" height="8" rx="3"/></g>` : '';
+  const arrow = o.arrow ? `<path d="${o.arrow}" fill="none" stroke="#c4552c" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 5" marker-end="url(#ah)"/>` : '';
+  return `<svg viewBox="-4 -4 128 128" xmlns="http://www.w3.org/2000/svg">`+
+    `<ellipse cx="60" cy="119" rx="30" ry="3.5" fill="#000" opacity=".07"/>`+
+    `<g filter="url(#stk)" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">`+
+      chair + leg(hx-10,p.lL,-1) + leg(hx+10,p.lR,1) +
+      `<g transform="translate(${r1(hx)},${r1(hy)}) rotate(${r1(p.rot)}) scale(${r1(p.sx*100)/100},1)">`+
+        (o.behind ? arms : '') + body + `<g transform="translate(0,${ch.fy})">` + face(f, blink) + `</g>` + (o.behind ? '' : arms) +
+      `</g></g>` + arrow + `</svg>`;
+}
+
+/* ---------- exercises ---------- */
+const EX = [
+ {id:'chin', name:'Chin tucks', short:"Slide your chin straight back, like making a double chin.",
+  steps:['Sit tall, eyes level with the screen.','Glide your chin straight back — don\'t tip your head down.','Hold for a beat, then release.'],
+  kind:'reps', reps:10, tempo:4,
+  a:P({}), b:P({tx:-2, aR:[24,-14,8,-21]}), fa:'neutral', fb:'tuck', arrow:'M100 40H88'},
+ {id:'thor', name:'Thoracic extension', short:'Hands behind your head, arch back over your chair.',
+  steps:['Sit with your upper back against the top of the chair.','Hands behind your head, elbows wide.','Gently arch back over the chair, then come back up.'],
+  kind:'reps', reps:10, tempo:4, seated:true, behind:false,
+  a:P({...SEAT_LEGS, aL:[-36,-46,-14,-53], aR:[36,-46,14,-53]}),
+  b:P({...SEAT_LEGS, ty:-4, aL:[-42,-52,-15,-56], aR:[42,-52,15,-56]}), fa:'neutral', fb:'effort', arrow:'M20 74Q12 52 22 30'},
+ {id:'sq', name:'Shoulder blade squeeze', short:'Pull your shoulder blades back and down.',
+  steps:['Arms in a "W", elbows by your sides.','Squeeze your shoulder blades together and down.','Hold 2 seconds, release slowly.'],
+  kind:'reps', reps:10, tempo:3,
+  a:P({aL:[-36,-18,-38,-40], aR:[36,-18,38,-40]}), b:P({ty:-1, aL:[-44,-22,-50,-42], aR:[44,-22,50,-42]}), fa:'neutral', fb:'effort'},
+ {id:'neck', name:'Neck side stretch', short:'Ear toward your shoulder, gentle pull with your hand.',
+  steps:['Sit tall, drop your shoulders.','Tilt your ear toward your shoulder.','Rest your hand on your head — let its weight do the work.'],
+  kind:'hold', secs:20, sides:true,
+  a:P({aR:[34,-52,-6,-56]}), b:P({rot:-14, aR:[34,-52,-6,-56]}), fa:'neutral', fb:'happy'},
+ {id:'chest', name:'Chest opener', short:'Clasp your hands behind your back and lift your chest.',
+  steps:['Stand up and clasp your hands behind you.','Straighten your arms and lift them a little.','Open your chest and breathe slowly.'],
+  kind:'hold', secs:30, behind:true,
+  a:P({aL:[-30,-12,-6,4], aR:[30,-12,6,4]}), b:P({ty:-3, aL:[-33,-6,-6,12], aR:[33,-6,6,12]}), fa:'neutral', fb:'happy'},
+ {id:'reach', name:'Overhead reach', short:'Stand up and reach for the ceiling.',
+  steps:['Stand up, feet hip-width.','Reach both arms up as high as you can.','Grow tall and breathe into your ribs.'],
+  kind:'hold', secs:30,
+  a:P({aL:[-30,-50,-24,-70], aR:[30,-50,24,-70]}), b:P({ty:-4, aL:[-28,-55,-14,-77], aR:[28,-55,14,-77]}), fa:'neutral', fb:'happy'},
+ {id:'twist', name:'Seated twist', short:'Rotate to look behind you, hand on the chair.',
+  steps:['Sit tall, feet flat.','Rotate your chest to one side, hand on the chair back.','Keep your hips facing forward.'],
+  kind:'hold', secs:20, sides:true, seated:true,
+  a:P({...SEAT_LEGS, aL:[-18,-12,10,-6], aR:[34,-14,38,2]}), b:P({...SEAT_LEGS, sx:.72, aL:[-18,-12,14,-6], aR:[36,-14,42,2]}), fa:'neutral', fb:'effort', arrow:'M40 22Q60 12 80 22'},
+ {id:'wrist', name:'Wrist stretch', short:'Arm out, palm up, gently pull your fingers back.',
+  steps:['Straighten one arm in front of you, palm up.','With the other hand, gently pull your fingers back.','Keep your shoulder relaxed.'],
+  kind:'hold', secs:20, sides:true,
+  a:P({aL:[-37,-29,-50,-30], aR:[6,-18,-44,-31]}), b:P({aL:[-37,-29,-50,-41], aR:[6,-18,-46,-44]}), fa:'neutral', fb:'effort'},
+ {id:'rolls', name:'Shoulder rolls', short:'Big slow circles backward.',
+  steps:['Arms relaxed by your sides.','Lift your shoulders up to your ears.','Roll them back and down. Big and slow.'],
+  kind:'reps', reps:10, tempo:3,
+  a:P({}), b:P({ty:-5}), fa:'neutral', fb:'effort', arrow:'M18 46a9 9 0 1 1 8 10'},
+ {id:'hip', name:'Hip flexor stretch', short:'Step back into a lunge and squeeze your glute.',
+  steps:['Stand and take a big step back.','Bend your front knee, keep your back leg long.','Squeeze the back glute and reach up.'],
+  kind:'hold', secs:30, sides:true,
+  a:P({aL:[-38,-20,-26,-8], aR:[38,-20,26,-8], lL:[-18,12,-22,32], lR:[16,16,22,32]}),
+  b:P({ty:5, aL:[-28,-52,-18,-70], aR:[28,-52,18,-70], lL:[-22,10,-26,32], lR:[22,18,32,32]}), fa:'neutral', fb:'happy'},
+ {id:'march', name:'March in place', short:'Stand up and get the blood moving — knees up!',
+  steps:['Stand up tall.','Lift your knees high, one at a time.','Swing your arms. Keep going until the timer ends.'],
+  kind:'hold', secs:30, loop:true, tempo:1.1,
+  a:P({lL:[-14,4,-12,20], aL:[-34,-20,-26,-6], aR:[30,-14,36,-2]}),
+  b:P({lR:[14,4,12,20], aL:[-30,-14,-36,-2], aR:[34,-20,26,-6]}), fa:'happy', fb:'happy'},
+ {id:'eyes', name:'20-20-20 eye break', short:'Look at something far away for 20 seconds.',
+  steps:['Find something at least 6 meters away.','Look at it and let your eyes relax.','Blink a few times.'],
+  kind:'hold', secs:20,
+  a:P({aR:[34,-44,12,-40]}), b:P({tx:2, aR:[34,-44,12,-41]}), fa:'look', fb:'look'},
+];
+const WAVE_A = P({aR:[36,-42,34,-58]}), WAVE_B = P({aR:[38,-40,44,-56]});
+const BOB = P({ty:-1.5, aL:[-31,-17,-34,-3], aR:[31,-17,34,-3]});
+const CHEER = P({ty:-3, aL:[-32,-50,-38,-68], aR:[32,-50,38,-68]});
+
+/* ---------- state ---------- */
+const K = 'postie.v1';
+const DEF = {interval:20, goal:8, sound:true, paused:false, left:0, nextAt:0, log:{}, recent:[], char:'postie', name:''};
+let S;
+try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(K) || '{}')); } catch(e){ S = {...DEF}; }
+const save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch(e){} };
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; };
+const doneToday = () => S.log[dayKey()] || 0;
+function CH(){ return CHARS.find(c => c.id === S.char) || CHARS[0]; }
+const buddy = () => (S.name || '').trim() || CH().name;
+function renderBuddy(){
+  const n = buddy();
+  $('who').textContent = n;
+  $('saysTxt').textContent = `${n} says it's time to`;
+  if (document.activeElement !== $('nameIn')) $('nameIn').value = n;
+  $('cast').innerHTML = CHARS.map(c =>
+    `<button class="${c.id===S.char?'on':''}" data-char="${c.id}" aria-label="${c.name}"><div class="tile">${mascot(STAND,'happy',{},false,c)}</div>${c.name}</button>`).join('');
+}
+const $ = id => document.getElementById(id);
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+
+let mode = 'idle';     // idle | nudge | run | done
+let cur = null;        // current exercise
+let R = null;          // run state
+
+function schedule(){ S.nextAt = Date.now() + S.interval*60000; S.paused = false; save(); }
+// on load: keep a pending timer if it's still meaningful, otherwise start fresh
+if (S.paused) {} else if (!S.nextAt || Date.now() - S.nextAt > 120000) schedule();
+
+/* ---------- sound ---------- */
+let AC;
+function ac(){ try { AC = AC || new (window.AudioContext||window.webkitAudioContext)(); if (AC.state==='suspended') AC.resume(); } catch(e){} return AC; }
+function tone(f, d=.12, when=0, type='sine', vol=.15){
+  if (!S.sound) return; const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + when;
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t+.01); g.gain.exponentialRampToValueAtTime(.0001, t+d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+d+.03);
+}
+const chime = () => { tone(660,.3); tone(880,.4,.16); };
+const pop = () => tone(560,.08,0,'triangle',.12);
+const tick = () => tone(900,.05,0,'square',.04);
+const fanfare = () => [523,659,784,1047].forEach((f,i) => tone(f,.28,i*.09,'triangle',.12));
+document.addEventListener('pointerdown', () => ac(), {once:true});
+
+/* ---------- stages (animated mascots) ---------- */
+const stages = new Map();
+stages.set($('stIdle'), now => {
+  const t = osc(now, 3200);
+  return [lerp(STAND, BOB, t), mode==='idle' && S.paused ? 'neutral' : 'neutral', {}];
+});
+stages.set($('stWave'), now => [lerp(WAVE_A, WAVE_B, osc(now, 900)), 'happy', {}]);
+stages.set($('stPrev'), now => {
+  if (!cur) return null;
+  const t = cur.loop ? osc(now, cur.tempo*1000) : osc(now, (cur.tempo||3)*1000);
+  return [lerp(cur.a, cur.b, t), t>.5 ? cur.fb : cur.fa, cur];
+});
+stages.set($('stRun'), now => R ? R.pose : null);
+stages.set($('stDone'), now => [lerp(STAND, CHEER, osc(now, 700)), 'happy', {}]);
+
+function frame(){
+  const now = Date.now();
+  if (mode==='run') runFrame(now);
+  const blink = (now % 4200) < 130;
+  for (const [el, fn] of stages){
+    if (!el.offsetParent) continue;
+    const r = fn(now); if (!r) continue;
+    const s = mascot(r[0], r[1], r[2], blink);
+    if (el._s !== s){ el.innerHTML = s; el._s = s; }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- main screen ---------- */
+function renderDots(el){
+  const n = doneToday(), g = S.goal;
+  el.innerHTML = Array.from({length: Math.max(g, n)}, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+}
+function renderToday(){
+  const n = doneToday();
+  $('todayTxt').textContent = n >= S.goal ? `${n} done — goal hit 🎉` : `${n} of ${S.goal}`;
+  renderDots($('dots'));
+}
+function renderSettings(){
+  $('intChips').innerHTML = [15,20,30,45,60].map(v => `<button class="chip ${S.interval===v?'on':''}" data-int="${v}">${v} min</button>`).join('');
+  $('goalChips').innerHTML = [4,6,8,10].map(v => `<button class="chip ${S.goal===v?'on':''}" data-goal="${v}">${v}</button>`).join('');
+  $('soundBtn').textContent = S.sound ? 'On' : 'Off';
+  $('soundBtn').classList.toggle('on', S.sound);
+  if (!('Notification' in window)) { $('notifRow').hidden = true; return; }
+  const p = Notification.permission;
+  $('notifBtn').textContent = p==='granted' ? 'On' : p==='denied' ? 'Blocked in browser' : 'Turn on';
+  $('notifBtn').classList.toggle('on', p==='granted');
+}
+function updateIdle(){
+  if (mode !== 'idle') return;
+  const left = S.paused ? S.left : S.nextAt - Date.now();
+  $('timer').textContent = mmss(left);
+  $('timer').classList.toggle('paused', S.paused);
+  $('nextLabel').textContent = S.paused ? 'Paused' : 'Next stretch in';
+  $('pauseBtn').textContent = S.paused ? 'Resume' : 'Pause';
+  document.title = S.paused ? 'Postie (paused)' : `${mmss(left)} · Postie`;
+  if (!S.paused && left <= 0) nudge(true);
+}
+
+/* ---------- flow ---------- */
+function pick(){
+  const pool = EX.filter(e => !S.recent.includes(e.id) && e !== cur);
+  const e = pool[Math.floor(Math.random()*pool.length)] || EX[0];
+  S.recent = [e.id, ...S.recent].slice(0, 6); save();
+  return e;
+}
+function showView(v){
+  for (const id of ['vNudge','vRun','vDone']) $(id).hidden = id !== v;
+  $('ov').hidden = !v;
+}
+function fillCard(){
+  $('exName').textContent = cur.name;
+  $('exShort').textContent = cur.short;
+  $('exDose').textContent = cur.kind==='reps' ? `${cur.reps} reps` : cur.sides ? `${cur.secs} sec each side` : `${cur.secs} sec`;
+  $('exSteps').innerHTML = cur.steps.map(s => `<li>${s}</li>`).join('');
+  $('exSteps').hidden = true; $('howBtn').textContent = 'How to ⌄';
+}
+let flash;
+function nudge(auto){
+  mode = 'nudge'; cur = pick(); fillCard(); renderBuddy(); showView('vNudge');
+  if (auto){
+    chime();
+    if ('Notification' in window && Notification.permission==='granted' && document.hidden){
+      try { const n = new Notification(`${buddy()}: time to stretch!`, {body: `${cur.name} — ${cur.short}`, tag:'postie', requireInteraction:true});
+        n.onclick = () => { window.focus(); n.close(); }; } catch(e){}
+    }
+    let on = false; clearInterval(flash);
+    flash = setInterval(() => { document.title = (on = !on) ? '🧘 Time to stretch!' : 'Postie'; }, 1000);
+  }
+}
+function closeOverlay(){
+  clearInterval(flash); showView(null); mode = 'idle'; R = null; cur = null;
+  $('stRun').classList.remove('mirror'); updateIdle(); renderToday();
+}
+function snooze(){ S.nextAt = Date.now() + 5*60000; S.paused = false; save(); closeOverlay(); }
+
+function segsFor(e){
+  const s = [{t:'ready', dur:3}];
+  if (e.kind==='reps') s.push({t:'work', dur:e.reps*e.tempo});
+  else if (e.sides) s.push({t:'work', dur:e.secs, side:'Left side'}, {t:'gap', dur:4}, {t:'work', dur:e.secs, side:'Right side', mirror:true});
+  else s.push({t:'work', dur:e.secs});
+  return s;
+}
+function start(){
+  clearInterval(flash); document.title = 'Stretching · Postie';
+  mode = 'run';
+  const segs = segsFor(cur);
+  R = {start: Date.now(), segs, total: segs.reduce((a, s) => a + s.dur, 0), lastBeat: null, pose: null};
+  $('runName').textContent = cur.name;
+  showView('vRun');
+}
+function runFrame(now){
+  const el = (now - R.start)/1000;
+  if (el >= R.total){ finish(); return; }
+  let acc = 0, seg, ls;
+  for (const s of R.segs){ if (el < acc + s.dur){ seg = s; ls = el - acc; break; } acc += s.dur; }
+  let count, sub, pose, f = cur.fa, beat;
+  if (seg.t==='ready'){
+    count = Math.ceil(3 - ls); sub = 'Get ready'; pose = cur.a; beat = 'r'+count;
+  } else if (seg.t==='gap'){
+    count = '⇄'; sub = 'Switch sides'; pose = cur.a; beat = 'gap';
+  } else if (cur.kind==='reps'){
+    const rep = Math.min(cur.reps, Math.floor(ls/cur.tempo) + 1);
+    const t = osc(ls*1000, cur.tempo*1000);
+    count = rep; sub = `of ${cur.reps} reps`; pose = lerp(cur.a, cur.b, t); f = t > .5 ? cur.fb : cur.fa; beat = 'p'+rep;
+  } else {
+    const left = Math.ceil(seg.dur - ls);
+    let t = cur.loop ? osc(ls*1000, cur.tempo*1000) : Math.min(1, ls/1.4);
+    pose = lerp(cur.a, cur.b, t);
+    if (!cur.loop) pose.ty += Math.sin(ls*2.2)*.7;
+    f = cur.loop || t > .5 ? cur.fb : cur.fa;
+    count = mmss(left*1000); sub = seg.side || 'Hold it'; beat = left <= 3 ? 't'+left : null;
+  }
+  R.pose = [pose, f, cur];
+  $('stRun').classList.toggle('mirror', !!seg.mirror);
+  const c = $('runCount');
+  if (c.textContent !== String(count)){
+    c.textContent = count;
+    if (seg.t==='work' && cur.kind==='reps'){ c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+  }
+  $('runSub').textContent = sub;
+  $('runBar').style.width = (el/R.total*100).toFixed(1) + '%';
+  if (beat && beat !== R.lastBeat){
+    if (beat[0]==='p') pop(); else if (beat[0]==='r' || beat[0]==='t') tick(); else if (beat==='gap') chime();
+  }
+  R.lastBeat = beat;
+}
+function finish(){
+  S.log[dayKey()] = doneToday() + 1;
+  // keep the log small: only the last 14 days
+  const keys = Object.keys(S.log); if (keys.length > 14) for (const k of keys.slice(0, keys.length-14)) delete S.log[k];
+  schedule();
+  mode = 'done'; R = null;
+  const n = doneToday();
+  $('doneTxt').textContent = n === S.goal ? `That's your goal for today. ${n} of ${S.goal}!` : n > S.goal ? `${n} today — bonus round.` : `${n} of ${S.goal} today`;
+  renderDots($('doneDots'));
+  showView('vDone'); fanfare(); confetti();
+  document.title = 'Nice one! · Postie';
+}
+function confetti(){
+  const cols = ['#f8d25a','#c4552c','#6cc195','#7aa7e8','#f29a86'];
+  for (let i = 0; i < 44; i++){
+    const s = document.createElement('i'); s.className = 'cf';
+    s.style.background = cols[i % cols.length]; s.style.left = (50 + (Math.random()-.5)*16) + 'vw'; s.style.top = '38vh';
+    document.body.appendChild(s);
+    const dx = (Math.random()-.5)*640, dy = -(180 + Math.random()*320);
+    s.animate([
+      {transform:'translate(0,0) rotate(0)', opacity:1},
+      {transform:`translate(${dx}px,${dy}px) rotate(${Math.random()*720}deg)`, opacity:1, offset:.45},
+      {transform:`translate(${dx*1.25}px,${dy+760}px) rotate(${Math.random()*1440}deg)`, opacity:0}
+    ], {duration:1700 + Math.random()*700, easing:'cubic-bezier(.2,.6,.4,1)'}).onfinish = () => s.remove();
+  }
+}
+
+/* ---------- events ---------- */
+$('nowBtn').onclick = () => nudge(false);
+$('pauseBtn').onclick = () => {
+  if (S.paused){ S.nextAt = Date.now() + S.left; S.paused = false; }
+  else { S.left = Math.max(0, S.nextAt - Date.now()); S.paused = true; }
+  save(); updateIdle();
+};
+$('startBtn').onclick = start;
+$('snoozeBtn').onclick = snooze;
+$('swapBtn').onclick = () => { cur = pick(); fillCard(); };
+$('howBtn').onclick = () => { const o = $('exSteps'); o.hidden = !o.hidden; $('howBtn').textContent = o.hidden ? 'How to ⌄' : 'How to ⌃'; };
+$('stopBtn').onclick = () => { schedule(); closeOverlay(); };
+$('doneBtn').onclick = finish;
+$('backBtn').onclick = closeOverlay;
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (mode==='nudge') snooze(); else if (mode==='done') closeOverlay();
+});
+document.querySelector('.settings').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.int){ S.interval = +b.dataset.int; schedule(); }
+  else if (b.dataset.char){
+    // a name that was just the old character's default follows the new character
+    if (!S.name.trim() || S.name.trim() === CH().name) S.name = '';
+    S.char = b.dataset.char; save(); renderBuddy(); pop();
+  }
+  else if (b.dataset.goal){ S.goal = +b.dataset.goal; save(); renderToday(); }
+  else if (b.id==='soundBtn'){ S.sound = !S.sound; save(); if (S.sound) pop(); }
+  else if (b.id==='notifBtn' && Notification.permission==='default'){ Notification.requestPermission().then(renderSettings); }
+  renderSettings(); updateIdle();
+});
+document.addEventListener('visibilitychange', updateIdle);
+$('nameIn').addEventListener('input', e => { S.name = e.target.value; save(); renderBuddy(); });
+$('nameIn').addEventListener('blur', () => renderBuddy());
+
+renderSettings(); renderBuddy(); renderToday(); updateIdle();
+setInterval(() => { updateIdle(); if (mode==='idle') renderToday(); }, 1000);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
